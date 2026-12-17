@@ -1,4 +1,5 @@
 import pymupdf
+import os
 # from math import floor
 
 parameters = {
@@ -6,8 +7,15 @@ parameters = {
     'font': {'en':{'size':10.3, 'family':'GoudySCldsStd'}, 'fr':{'size':10.5, 'family':['Palatino-Roman', 'Palatino-SC']}},
     'dropCap': {'en':{'size':43.9, 'family':'CentaurMTldsDsp'}, 'fr':{'size':27.9, 'family':'Palatino-Roman'}},
     'chapIntro': {'en':{'size':10.3, 'family':'GoudySCldsStd-Italic'}, 'fr':{'size':10.5, 'family':['Palatino-Italic', 'PalatinoSmCapsItalic']}},
+    'bookTitle': {'en':{'size':[25.3,25.6,26], 'family':'CentaurMTldsDsp-Medium'}, 'fr':{'size':15.9, 'family':['Palatino-Roman', 'Palatino-SC']}},
     'headerY': {'en':10, 'fr':26},
 }
+
+book_titles = []
+with open("src/bookids", 'r') as file:
+    for line in file.readlines():
+        parts = line.strip().split(',')
+        book_titles.append({'titles':parts[1:], 'id':parts[0]})
 
 def get_param(idx, lang):
     return parameters[idx][lang]
@@ -19,7 +27,13 @@ def matches_font(span, family, size):
     else :
         font_match = span['font'] == family
 
-    size_match = round(span['size']*10) == size*10
+    if isinstance(size, list) :
+        for s in size:
+            size_match = round(span['size']*10) == s*10
+            if size_match: break
+    else :
+        size_match = round(span['size']*10) == size*10
+
     return font_match and size_match
 
 def is_body(span, param):
@@ -65,6 +79,17 @@ def is_chapter_title(span, param):
         number = read_number(text, len(text)-1, True)
         return number
 
+def is_book_title(span, param):
+    return ( len(span['text']) > 0 and 
+                 matches_font(span, param('bookTitle')['family'], param('bookTitle')['size']) )
+
+def get_book_id(title):
+    for book in book_titles:
+        if title in book['titles']:
+            return book['id']
+    
+    return None
+
 def add_to_array(arr, idx, val, default):
     while len(arr) <= idx: arr.append(default)
     arr[idx] += val
@@ -81,6 +106,7 @@ def is_cap(text):
     return text.upper() == text and text.lower() != text
 
 def parse_bom(doc, lang, pages, chapter_write_callback):
+    book_id = "1nephi"
     chapters = []
     chapter_num = 1
     verses = []
@@ -100,7 +126,11 @@ def parse_bom(doc, lang, pages, chapter_write_callback):
         for block in blocks:
             if block["type"] == 0:  # text block
                 for line in block["lines"]:
-                    for span in line["spans"]:
+                    si = -1
+                    spans = line["spans"]
+                    while si < len(spans)-1:
+                        si += 1
+                        span = spans[si]
                         # print(f"{span['text']!r}  font={span['font']}  size={span['size']:.3f}, y={span['bbox'][1]:.3f}")
                         # print(f"{span['text']!r}")
 
@@ -108,12 +138,37 @@ def parse_bom(doc, lang, pages, chapter_write_callback):
                         if is_page_header(span, param) :
                             continue
 
+                        # Found Boot Title e.g. "The First Book of Nephi"
+                        book_title = is_book_title(span, param)
+                        if book_title or get_book_id(span['text']): # <- brute force check for title *sigh*
+                            title = ""
+                            ip = 0
+                            while si+ip < len(spans) and is_book_title(spans[si+ip], param):
+                                title += spans[si+ip]['text']
+                                ip += 1
+                            print("STARTING BOOK",title)
+                            new_book_id = get_book_id(title)
+                            if new_book_id == None:
+                                raise ValueError("Book :" + title + " Not Found!")
+                            print("BOOK ID",new_book_id)
+
+                            chapter_write_callback(book_id, chapter_num, verses)
+                            verses = []
+                            verse_num = 1
+                            chapter_num = 1
+
+                            book_id = new_book_id
+
+                            si = si+ip-1
+                            continue
+
+
                         # Found Chapter Title e.g. "Chapter 5"
                         ch_num = is_chapter_title(span, param)
                         if ch_num:
                             print("STARTING CHAPTER", ch_num)
                             # add_to_array(chapters, chapter_num, verses, [])
-                            chapter_write_callback(chapter_num, verses)
+                            chapter_write_callback(book_id, chapter_num, verses)
                             chapter_num = ch_num
 
                             verses = []
@@ -139,7 +194,7 @@ def parse_bom(doc, lang, pages, chapter_write_callback):
                             # print(f"{span['text']!r}  font={span['font']}  size={span['size']:.3f}")
                             line = preprocess_line(span)
 
-                            print(f"{line!r}  font={span['font']}  size={span['size']:.3f}")
+                            # print(f"{line!r}  font={span['font']}  size={span['size']:.3f}")
 
                             # Check if the drop cap is part of the first word
                             first_word = line.split(" ")[0]
@@ -173,7 +228,7 @@ def parse_bom(doc, lang, pages, chapter_write_callback):
                             add_to_array(verses, verse_num, line, "")
 
     # add_to_array(chapters, chapter_num, verses, [])
-    chapter_write_callback(chapter_num, verses)
+    chapter_write_callback(book_id, chapter_num, verses)
     print(chapters)
 
 
@@ -185,27 +240,36 @@ def chapter_to_str(chapter_number, verses, lang):
     
     return output
 
-def write_chapter_file_en(chapter_number, verses):
+def write_chapter_file_en(book, chapter_number, verses):
     if len(verses) == 0:
         return
-    with open("src/chapters_en/chapter{:02d}".format(chapter_number), 'w') as file:
+    
+    path = "src/text/{}/chapters_en/".format(book)
+    os.makedirs(path, exist_ok=True)
+    with open("{}chapter{:02d}".format(path, chapter_number), 'w') as file:
         file.write(chapter_to_str(chapter_number, verses, 'en'))
 
-def write_chapter_file_fr(chapter_number, verses):
+def write_chapter_file_fr(book, chapter_number, verses):
     if len(verses) == 0:
         return
-    with open("src/chapters_fr/chapter{:02d}".format(chapter_number), 'w') as file:
+    
+    path = "src/text/{}/chapters_fr/".format(book)
+    os.makedirs(path, exist_ok=True)
+    with open("{}chapter{:02d}".format(path, chapter_number), 'w') as file:
         file.write(chapter_to_str(chapter_number, verses, 'fr'))
 
 
 start_page_fr = 17
 start_page_en = 22
-read_page_count_en = 10
-read_page_count_fr = 11
+read_page_count_en = 200
+read_page_count_fr = 172
 
 
-# start_page_fr = 19
-# read_page_count = 2
+
+# start_page_fr = 140
+# start_page_en = 22
+# read_page_count_en = 1
+# read_page_count_fr = 30
 
 
 doc = pymupdf.open("src/input/bom_en.pdf")

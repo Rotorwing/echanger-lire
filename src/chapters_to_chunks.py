@@ -143,52 +143,65 @@ def flatten(arr):
     return target
 
 
-chapter_text_dir_en = "src/chapters_en/"
-chapter_text_dir_fr = "src/chapters_fr/"
-chapter_text_dir_dest = "src/chapters_chunked/"
+if __name__ == '__main__':
 
-chapter_filenames = os.listdir(chapter_text_dir_en)
-# chapter_filenames = [chapter_filenames[0]]
+    chapter_text_dir = "src/text/"
+    chapter_text_dir_dest = "src/chapters_chunked/"
 
-for filename in chapter_filenames:
-    print("Starting "+filename+"...")
-    chapter_num = int(filename[-2:])
+    books_filenames = os.listdir(chapter_text_dir)
 
-    chunks_en:[Chunk] = []
-    if not (os.path.exists(chapter_text_dir_en+filename) and os.path.exists(chapter_text_dir_fr+filename)):
-        continue
-    
-    lines_en = []
-    lines_fr = []
-    chunks = []
+    chapter_filenames = os.listdir(chapter_text_dir)
+    # chapter_filenames = [chapter_filenames[0]]
 
-    with open(chapter_text_dir_en+filename, 'r') as file:
-        for l in file:
-            if len(l) > 1:
-                num, line = strip_line_number(l)
-                line = process_line(line, 'en')
-                lines_en.append((num,line))
-    
-    with open(chapter_text_dir_fr+filename, 'r') as file:
-        for l in file:
-            if len(l) > 1:
-                num, line = strip_line_number(l)
-                line = process_line(line, 'fr')
-                lines_fr.append((num,line))
-    
+    for book_name in books_filenames:
+        filepath_fr = f"{chapter_text_dir}{book_name}/chapters_fr/"
+        filepath_en = f"{chapter_text_dir}{book_name}/chapters_en/"
 
-    length = min(len(lines_en), len(lines_fr))
 
-    for i in range(length):
-        chunks.append(Chunk(chapter=chapter_num, verse=lines_en[i][0], text_en=lines_en[i][1], text_fr=lines_fr[i][1]))
-    
-    split_chunks = []
-    for i in range(length):
-        split_chunks.extend(chunks[i].split_chunk())
+        chapter_filenames = os.listdir(filepath_en)
 
-    with open(chapter_text_dir_dest+filename, 'w', encoding='utf-8') as file: 
-        for i in range(len(split_chunks)):
-            # print(split_chunks[i].to_data_string())
-            file.write(split_chunks[i].to_data_string()+"\n")
+        for filename in chapter_filenames:
+            print("Starting "+filename+"...")
+            chapter_num = int(filename[-2:])
 
-        
+
+            chunks_en:[Chunk] = []
+            if not (os.path.exists(filepath_en+filename) and os.path.exists(filepath_fr+filename)):
+                continue
+            
+            lines_en = []
+            lines_fr = []
+            chunks = []
+
+            with open(filepath_en+filename, 'r') as file:
+                for l in file:
+                    if len(l) > 1:
+                        num, line = strip_line_number(l)
+                        line = process_line(line, 'en')
+                        lines_en.append((num,line))
+            
+            with open(filepath_fr+filename, 'r') as file:
+                for l in file:
+                    if len(l) > 1:
+                        num, line = strip_line_number(l)
+                        line = process_line(line, 'fr')
+                        lines_fr.append((num,line))
+            
+
+            length = min(len(lines_en), len(lines_fr))
+
+            for i in range(length):
+                chunks.append(Chunk(chapter=chapter_num, verse=lines_en[i][0], text_en=lines_en[i][1], text_fr=lines_fr[i][1]))
+            
+            split_chunks = []
+            for i in range(length):
+                split_chunks.extend(chunks[i].split_chunk())
+
+            write_dir = chapter_text_dir_dest+book_name+"/"
+            os.makedirs(write_dir, exist_ok=True)
+            with open(write_dir+filename, 'w', encoding='utf-8') as file: 
+                for i in range(len(split_chunks)):
+                    # print(split_chunks[i].to_data_string())
+                    file.write(split_chunks[i].to_data_string()+"\n")
+
+                

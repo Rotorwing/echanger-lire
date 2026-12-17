@@ -18,6 +18,9 @@ class Player {
 
         this.onPlayChunkCallback = null;
         this.onChunkDoneCallback = null;
+
+        this.speedEn = 1.0;
+        this.speedFr = 1.0;
     }
 
     _incrementStorageIndex(){
@@ -64,13 +67,16 @@ class Player {
         return Promise.all(promises);
     }
 
-    async loadChapter(chapterNumber) {
+    async loadChapter(bookId, chapterNumber) {
         try {
             const chapterStr = chapterNumber.toString().padStart(2, '0')
-            const response = await fetch("/src/chapters_chunked/chapter"+chapterStr);
+            const response = await fetch("/src/chapters_chunked/"+bookId+"/chapter"+chapterStr);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             return await response.text().then((text) => {
-                return new Chapter(text)
+                const chapter =new Chapter(bookId, text);
+                this.activeChapter = chapter;
+                console.log("loaded chapter: ",chapter);
+                return chapter;
             });
         } catch (error) {
             console.error(error);
@@ -80,7 +86,10 @@ class Player {
     async _fetchAudioFile(id){
         const audioFile = this.audioStorage[this._incrementStorageIndex()];
         audioFile.id = id;
-        audioFile.load(this.audioBasePath+id+'.mp3')
+        const parts = id.split('_');
+        const bookId = parts[0];
+        const filename = parts.slice(1).join('_');
+        audioFile.load(this.audioBasePath+bookId+"/"+filename+'.mp3')
         
         return new Promise((resolve, reject) => {
             audioFile.audio.addEventListener("canplay", (event) => {
@@ -105,9 +114,10 @@ class Player {
     }
 
     _playFile(audioFile){
-        this.activeAudioFile && this.activeAudioFile.pause();
+        this.activeAudioFile?.pause();
         this.activeAudioFile = audioFile;
         this._addDefaultEndListener(audioFile);
+        audioFile.setSpeed(audioFile.id.includes('en') ? this.speedEn : this.speedFr);
         audioFile.play();
     }
 
@@ -149,153 +159,48 @@ class Player {
     resume(){
         if(this.activeAudioFile){
             this.activeAudioFile.play();
-        }
-    }
-}
-
-class Chapter {
-    constructor(fileText){
-        this.chunks = []
-
-        this.playOrder_en = []
-        this.playOrder_fr = []
-        this.playOrder_mixed = []
-
-        for(const line of fileText.split("\n")){
-            if (line.length < 2){ continue }
-            this.chunks.push(Chunk.fromDataString(line));
-        }
-
-        this._buildPlayOrder();
-    }
-
-    _buildPlayOrder(){
-        for(let chunk of this.chunks){
-            let enId = chunk.getEnID();
-            let frId = chunk.getFrID();
-
-            this.playOrder_en.push(enId);
-            this.playOrder_fr.push(frId);
-
-            this.playOrder_mixed.push(enId);
-            this.playOrder_mixed.push(frId);
-
+        }else{
+            this.playChapter(this.activeChapter);
         }
     }
 
-    getPlayOrder(mode){
-        switch (mode) {
-            case 'en':
-                return this.playOrder_en;
-            case 'fr':
-                return this.playOrder_fr;
-            default:
-                return this.playOrder_mixed;
-        }
-         
+    skipForward(){
+        this.this.playNext();
     }
 
-    getIdAfter(id, mode){
-        const src = this.getPlayOrder(mode);
+    skipBack(){
+        let ids = this.activeChapter.getPlayOrder(this.activeReadMode);
+        let index = ids.indexOf(this.chunkPlaylist[0]);
 
-        for(let i = 0; i < src.length-1; i++){
-            if (src[i] === id){
-                return src[i+1];
+        // If more than one second into the track go back to it's beginning
+        if(this.activeAudioFile.getCurrentTime() > 1.0){
+            this.activeAudioFile.jumpToStart();
+        }else{
+
+            if(index < 2){
+                throw Error("No track before (index = "+index+")")
             }
+            let startId = ids[index-2]
+            this.playChapter(this.activeChapter, startId);
         }
-        return null;
-    }
-}
-
-class Chunk {
-    constructor(chapter, verse, chunkNumber, text_en, text_fr){
-        this.chapter = chapter;
-        this.verse = verse;
-        this.chunkNumber = chunkNumber;
-        this.text_en = text_en;
-        this.text_fr = text_fr;
     }
 
-    getDisplayEn(){
-        return this._toDisplayText('text_en');
-    }
-
-    getDisplayFr(){
-        return this._toDisplayText('text_fr');
-    }
-
-    getId(){
-        // return this.chapter.toString().padStart(2, '0')
-        return this.chapter+'_'+this.verse+'_'+this.chunkNumber;
-    }
-
-    getEnID(){
-        return this.getId()+'_en';
-    }
-    getFrID(){
-        return this.getId()+'_fr';
-    }
-
-    _toDisplayText(key){
-        const text = this[key]
-        const regex = /\[([^\]]+)\]\([^)]+\)/g;
-        let output = text.replace(regex, '$1');
-        return output
-    }
-
-    static fromDataString(line){
-        const parts = line.trim().split('|');
-        const details = parts[0].split('_');
-
-        const new_chunk = new Chunk(parseInt(details[0]),
-                                    parseInt(details[1]),
-                                    parseInt(details[2]),
-                                    parts[1],
-                                    parts[2]);
-        return new_chunk
-
-    }
-}
-
-class AudioFile{
-    constructor(id){
-        this.loaded = false;
-        this.id = id;
-        this.audio = new Audio();
-        this.audio.addEventListener("ended", this._endCallback.bind(this))
-
-        this.endListeners = []
-        this.onEndCallback = null;
-    }
-
-    clearListeners(){
-        this.endListeners = [];
-    }
-
-    load(src){
-        this.audio.setAttribute('src', src)
-        this.audio.load()
-        this.clearListeners();
-    }
-
-    play(){
-        this.audio.play();
-    }
-
-    pause(){
-        this.audio.pause();
-    }
-
-    addEndListener(callback){
-        this.endListeners.push(callback);
-    }
-
-    _endCallback(event){
-        for(let listener of this.endListeners){
-            listener(this);
+    setSpeedEn(speed){
+        this.speedEn = speed;
+        if(this.activeAudioFile?.id?.includes('en')){
+            this.activeAudioFile.setSpeed(speed);
         }
-        if(this.onEndCallback){
-            this.onEndCallback(this);
+    }
+    setSpeedFr(speed){
+        this.speedFr = speed;
+        if(this.activeAudioFile?.id?.includes('fr')){
+            this.activeAudioFile.setSpeed(speed);
         }
+    }
+
+    purgeActive(){
+        this.activeAudioFile?.pause();
+        this.activeAudioFile = null;
+        this.activeChapter = null;
     }
 }
