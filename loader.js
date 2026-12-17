@@ -1,6 +1,6 @@
 class Player {
     constructor() {
-        this.audioBasePath = '/echanger-lire/src/audio/'
+        this.audioBasePath = '/echanger-lire/audio/'
 
         this.audioStorage = []
         this.audioStorageIndex = 0;
