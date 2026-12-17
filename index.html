@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-    <title>French Reading</title>
-    <link rel="preload" href="/SwapReading/img/audio-controls/play.svg" as="image" type="image/svg+xml" crossorigin>
-    <link rel="preload" href="/SwapReading/img/audio-controls/pause.svg" as="image" type="image/svg+xml" crossorigin>
+    <title>Échanger</title>
+    <link rel="preload" href="/echanger-lire/img/audio-controls/play.svg" as="image" type="image/svg+xml" crossorigin>
+    <link rel="preload" href="/echanger-lire/img/audio-controls/pause.svg" as="image" type="image/svg+xml" crossorigin>
     <style>
         :root {
             color-scheme: dark;
@@ -18,6 +18,8 @@
             --controls: #9ba2aa;
             --controls-hover: #e4e9ee;
             --accent: #cce1cb;
+
+            interpolate-size: allow-keywords
         }
 
         * {
@@ -45,7 +47,7 @@
             /* max-width: 430px; */
             height: 100dvh;
             display: grid;
-            grid-template-rows: 64px minmax(0, 1fr) 112px;
+            grid-template-rows: 58px minmax(0, 1fr) 96px;
             background:
                 radial-gradient(circle at 50% 32%, rgba(82, 137, 176, 0.045), transparent 38%),
                 var(--background);
@@ -71,7 +73,7 @@
         .control-button,
         .speed-button {
             border: 0;
-            color: inherit;
+            color: var(--controls);
             background: none;
             cursor: pointer;
             -webkit-tap-highlight-color: transparent;
@@ -84,6 +86,10 @@
             place-items: center;
             border-radius: 50%;
             font-size: 21px;
+        }
+
+        .icon-button:hover {
+            color: var(--controls-hover);
         }
 
         #text-area {
@@ -152,12 +158,21 @@
             padding: 12px 16px 20px;
             border-top: 1px solid var(--chunk);
             background: rgba(42, 47, 58, 0.94);
+            overflow: hidden;
         }
 
-        .skip-group {
+        .primary-control-group {
             display: flex;
             align-items: center;
             justify-content: space-around;
+            grid-row: 1;
+        }
+
+        .side-control-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            grid-row: 1;
         }
 
         .control-button {
@@ -185,10 +200,12 @@
             /* color: var(--text); */
             /* font-size: 25px;
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28); */
-            --mask-play: url(/SwapReading/img/audio-controls/play.svg);
-            --mask-pause: url(/SwapReading/img/audio-controls/pause.svg);
-            --mask-rewind: url(/SwapReading/img/audio-controls/rewind.svg);
-            --mask-fast-forward: url(/SwapReading/img/audio-controls/fast-forward.svg);
+            --mask-play: url(/echanger-lire/img/audio-controls/play.svg);
+            --mask-pause: url(/echanger-lire/img/audio-controls/pause.svg);
+            --mask-rewind: url(/echanger-lire/img/audio-controls/rewind.svg);
+            --mask-fast-forward: url(/echanger-lire/img/audio-controls/fast-forward.svg);
+            --mask-skip-forward: url(/echanger-lire/img/audio-controls/skip-forward.svg);
+            --mask-skip-back: url(/echanger-lire/img/audio-controls/skip-back.svg);
         }
         .control-button.playpause {
             background: var(--controls);
@@ -209,6 +226,14 @@
             mask: var(--mask-fast-forward) center/50% no-repeat;
             background: var(--controls);
         }
+        .control-button.skipbc {
+            mask: var(--mask-skip-back) center/50% no-repeat;
+            background: var(--controls);
+        }
+        .control-button.skipfc {
+            mask: var(--mask-skip-forward) center/50% no-repeat;
+            background: var(--controls);
+        }
         .control-button:hover {
             background: var(--controls-hover);
             /* background: red; */
@@ -217,7 +242,7 @@
         /* .control-button.play {
             width: 66px;
             height: 66px;
-            mask: url(/SwapReading/img/audio-controls/play.svg) center/50% no-repeat;
+            mask: url(/echanger-lire/img/audio-controls/play.svg) center/50% no-repeat;
             background: var(--text);
         } */
 
@@ -230,6 +255,134 @@
             color: var(--muted);
             font-size: 13px;
             font-weight: 700;
+        }
+
+        #speed-slider-container{
+            visibility: hidden;
+            border: none;
+            border-radius: 10px;
+            display: flex;
+        }
+        #speed-slider-container.prepped{
+            visibility: visible;
+        }
+        #speed-slider{
+            -webkit-appearance: none;
+            appearance: none;
+            width: auto;
+            height: 4px;
+            border-radius: 4px;
+            background: #d3d3d3;
+            outline: none;
+            opacity: 0.7;
+            /* -webkit-transition: .2s;
+            transition: opacity .2s; */
+            margin: 8px 6px;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%; 
+            border: none;
+            background: #9ca9a4;
+            cursor: pointer;
+        }
+
+        .slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: none;
+            background: #9ca9a4;
+            cursor: pointer;
+        }
+        .slider-label {
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        #browser-section {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            transform: translateX(-100%);
+            transition: transform 0.3s;
+            width: fit-content;
+            background-color: var(--background);
+            z-index: 50;
+            border-right: 2px solid var(--accent);
+            overflow: hidden;
+        }
+        #browser-section.open {
+            /* width: auto; */
+            transform: none;
+        }
+        #browser-nav {
+            display: flex;
+            border-bottom: 1px solid var(--accent);
+        }
+
+        #browser-nav button:last-child{
+            margin-left: auto;
+            /* background-color: red; */
+        }
+        #browser-pages {
+            overflow: hidden;
+            white-space: nowrap;
+            height: 100%;
+            display: flex;
+            flex-wrap: nowrap;
+        }
+        #browser-pages.page2 > * {
+            left:-100%
+        }
+        #browser-section:has(#browser-pages.page1) .icon-button.back {
+            visibility: hidden;
+        }
+
+        .browser-page-book-title {
+            width: 100%;
+            text-align: center;
+            margin: 6px 0;
+            font-weight: bold;
+        }
+
+        .browser-page {
+            left:0;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            padding: 0;
+            /* display: inline-block; */
+            flex: 0 0 auto;
+            transition: left 0.3s;
+            overflow-y: auto;
+        }
+
+        .section-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .section-list li {
+            border-bottom: 0.8px solid #76797eac;
+            padding: 8px;
+            padding-right: 10px;
+            margin: 0 5px;
+            cursor: pointer;
+        }
+        .section-list li::after {
+            content: '›';
+            float: right;
+            font-size: large;
+        }
+        .section-list li:hover {
+            background-color: #c8d8e921;
         }
 
         .progress {
@@ -251,61 +404,100 @@
 
         @media (min-height: 700px) {
             .app {
-                grid-template-rows: 72px minmax(0, 1fr) 128px;
+                grid-template-rows: 64px minmax(0, 1fr) 112px;
+            }
+            .player {
+                grid-gap: 0;
+            }
+        }
+
+        @media only screen and (max-width: 600px) {
+            .side-control-group {
+                grid-row: 2;
+            }
+            .side-control-group.left{
+                grid-column: 1;
+            }
+            .side-control-group.right {
+                grid-column: 2;
+            }
+            .primary-control-group {
+                grid-column: span 3;
+            }
+            .control-button {
+                height: 40px;
+            }
+            .player {
+                padding: 8px 12px 16px
             }
         }
     </style>
-
-    <script src="/SwapReading/loader.js"></script>
-    <script src="/SwapReading/main.js"></script>
+    <script src="/echanger-lire/classes.js"></script>
+    <script src="/echanger-lire/loader.js"></script>
+    <script src="/echanger-lire/main.js"></script>
 </head>
 
 <body>
     <main class="app">
         <header class="titlebar">
-            <button class="icon-button" aria-label="Go back">‹</button>
-            <h1>La chanson française</h1>
+            <button class="icon-button" aria-label="Open browser" onclick="openBrowser()">≡</button>
+            <h1 id="book-title">Title</h1>
             <button class="icon-button" aria-label="More options">•••</button>
         </header>
 
         <section id="text-area" aria-label="Realtime text-area">
-            <!-- <p class="verse">1. I , Nephi, having been born of goodly parents, therefore I was taught somewhat in all
-                the learning of my father; and having seen many afflictions in the course of my days, nevertheless,
-                having been highly favored of the Lord in all my days; yea, having had a great knowledge of the goodness
-                and the mysteries of God, therefore I make a record of my proceedings in my days.
-
-            <p class="verse"><span class="highlight"></span>2. Yea, I make a record in the language of my father, which
-                consists of the learning of the Jews and the language of the Egyptians.</mark></p>
-            <p class="verse">3. And I know that the record which I make is true; and I make it with mine own hand; and I
-                make it according to my knowledge.</p>
-            <p class="verse">4. For it came to pass in the commencement of the first year of the reign of Zedekiah, king
-                of Judah, (my father, Lehi, having dwelt at Jerusalem in all his days); and in that same year there came
-                many prophets, prophesying unto the people that they must repent, or the great city Jerusalem must be
-                destroyed.</p>
-            <p class="verse">5. Wherefore it came to pass that my father, Lehi, as he went forth prayed unto the Lord,
-                yea, even with all his heart, in behalf of his people.</p>
-            </p> -->
         </section>
 
+        <div id="browser-section">
+            <div id="browser-nav">
+                <button class="icon-button back" aria-label="Go back" onclick="browserBack()">‹</button>
+                <button class="icon-button close" aria-label="Close" onclick="closeBrowser()">×</button>
+            </div>
+            <div id="browser-pages" class="page1">
+                <div class="browser-page" id="browser-page-book">
+                    <div class="browser-page-book-title">The Book of Mormon</div>
+                    <ul class="section-list book-list">
+
+                    </ul>
+                </div>
+                <div class="browser-page" id="browser-page-chapter">
+                    <div class="browser-page-book-title">The Book of Mormon</div>
+                    <ul class="section-list chapter-list">
+
+                    </ul>
+                </div>
+            </div>
+        </div>
+
         <footer class="player">
-            <div class="skip-group">
-            <button class="control-button skipb" aria-label="Skip back 5 seconds"></button>
+            <div class="side-control-group .left"></div>
+            <div class="primary-control-group">
+                <button class="control-button skipbc" aria-label="Skip back to last chapter" onclick="onSkipBCClick(this)"></button>
+                <button class="control-button skipb" aria-label="Skip back 5 seconds" onclick="onSkipBClick(this)"></button>
+                <button class="control-button playpause play" aria-label="Play or pause" onclick="onPlayPauseClick(this)"></button>
+                <button class="control-button skipf" aria-label="Skip forward 5 seconds" onclick="onSkipFClick(this)"></button>
+                <button class="control-button skipfc" aria-label="Skip to next chapter" onclick="onSkipFCClick(this)"></button>
             </div>
 
-            <!-- <img class="control-button play" aria-label="Play or pause" src="/SwapReading/img/audio-controls/play.svg" /> -->
-            <button class="control-button playpause play" aria-label="Play or pause", onclick="onPlayPauseClick(this)"></button>
+            <!-- <img class="control-button play" aria-label="Play or pause" src="/echanger-lire/img/audio-controls/play.svg" /> -->
 
-            <div class="skip-group">
-                <!-- <img class="control-button small" aria-label="Skip forward 5 seconds" src="/SwapReading/img/audio-controls/fast-forward.svg" /> -->
-                <button class="control-button skipf" aria-label="Skip forward 5 seconds"></button>
-                <button class="speed-button" aria-label="Set playback speed">1×</button>
+            <div class="side-control-group .right">
+                <!-- <img class="control-button small" aria-label="Skip forward 5 seconds" src="/echanger-lire/img/audio-controls/fast-forward.svg" /> -->
+                <button class="speed-button en" aria-label="Set playback speed" popovertarget="speed-slider-container">EN: <span class="value">1</span>×</button>
+                <button class="speed-button fr" aria-label="Set playback speed" popovertarget="speed-slider-container">FR: <span class="value">1</span>×</button>
+                <div id="speed-slider-container" popover="auto">
+                    <span class="slider-label">0.2×</span>
+                    <input type="range" min="0.2" max="2.5" value="1" step="0.1" class="slider" id="speed-slider">
+                    <span class="slider-label">2.5×</span>
+                </div>
             </div>
 
-            <div class="progress" aria-label="Playback progress">
+            <!-- <div class="progress" aria-label="Playback progress">
                 <div class="progress-fill"></div>
-            </div>
+            </div> -->
         </footer>
     </main>
+    <script src="/echanger-lire/postload.js"></script>
 </body>
 
 </html>
